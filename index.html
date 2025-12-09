@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACT 3: Saca la calculadora</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel para traducir JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Estilos personalizados para animaciones -->
+    <style>
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        @keyframes scale-up {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .animate-scale-up {
+            animation: scale-up 0.2s ease-out forwards;
+        }
+        @keyframes bounce-in {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); opacity: 1; }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); }
+        }
+        .animate-bounce-in {
+            animation: bounce-in 0.6s cubic-bezier(0.215, 0.610, 0.355, 1.000) both;
+        }
+    </style>
+</head>
+<body class="bg-slate-100">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Iconos SVG Inline (para evitar dependencias externas complejas) ---
+        const Activity = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        );
+        const CheckCircle = ({ className, size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        );
+        const XCircle = ({ size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        );
+        const RefreshCw = ({ size = 24 }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        );
+        const Trophy = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        );
+
+        // --- Datos ---
+        const ecgData = [
+            { id: 1, question: "El intervalo PR mide 5 cuadritos pequeños. ¿Cuál es su duración?", answer: "0.20 s", feedback: "5 × 0.04 = 0.20 s." },
+            { id: 2, question: "El complejo QRS mide 0.12 s. ¿A cuántos cuadritos pequeños equivale?", answer: "3 cuadritos", feedback: "0.12 / 0.04 = 3 cuadritos pequeños." },
+            { id: 3, question: "Una onda T ocupa 8 cuadritos pequeños. ¿Cuál es su duración?", answer: "0.32 s", feedback: "8 × 0.04 = 0.32 s." },
+            { id: 4, question: "Un segmento ST dura 0.08 s. ¿Cuántos cuadritos pequeños mide?", answer: "2 cuadritos", feedback: "0.08 / 0.04 = 2 cuadritos." },
+            { id: 5, question: "El intervalo QT es de 0.44 s. ¿Cuántos cuadritos pequeños equivale?", answer: "11 cuadritos", feedback: "0.44 / 0.04 = 11 cuadritos." },
+            { id: 6, question: "La onda P ocupa 2 cuadritos pequeños. ¿Cuál es su duración?", answer: "0.08 s", feedback: "2 × 0.04 = 0.08 s, valor normal." },
+            { id: 7, question: "Si el intervalo PQ mide 0.24 s, ¿a cuántos cuadritos pequeños corresponde?", answer: "6 cuadritos", feedback: "0.24 / 0.04 = 6 cuadritos." },
+            { id: 8, question: "Una onda QRS ocupa 4 cuadritos pequeños. ¿Cuál es su duración?", answer: "0.16 s", feedback: "4 × 0.04 = 0.16 s." },
+            { id: 9, question: "Un intervalo mide 0.36 s. ¿Cuántos cuadritos pequeños hay?", answer: "9 cuadritos", feedback: "0.36 / 0.04 = 9 cuadritos." },
+            { id: 10, question: "Entre dos ondas R hay 25 cuadritos pequeños. ¿Qué duración tiene el ciclo?", answer: "1.00 s", feedback: "25 × 0.04 = 1.00 s." },
+            { id: 11, question: "En la parte superior del electrocardiograma, en los resultados de medidas, ves que la onda P mide 128 milisegundos, ¿cuántos cuadraditos mide?", answer: "3,2 cuadritos pequeños", feedback: "128 ms / 40 ms = 3,2 cuadritos pequeños." },
+            { id: 12, question: "El intervalo QT dura 446 ms. ¿Cuántos cuadritos pequeños ocupa aproximadamente?", answer: "11.15 cuadritos", feedback: "446 / 40 = 11.15" },
+            { id: 13, question: "El intervalo PQ tiene una duración de 156 ms. ¿Cuántos cuadritos pequeños mide?", answer: "3.9 cuadritos", feedback: "156 / 40 = 3.9" }
+        ];
+
+        // --- Helper de mezcla ---
+        const shuffleArray = (array) => {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        };
+
+        // --- Componente Principal ---
+        function App() {
+            const [questions, setQuestions] = useState([]);
+            const [answers, setAnswers] = useState([]);
+            const [selectedQ, setSelectedQ] = useState(null);
+            const [selectedA, setSelectedA] = useState(null);
+            const [completedIds, setCompletedIds] = useState([]);
+            const [attempts, setAttempts] = useState(0);
+            const [showFeedback, setShowFeedback] = useState(null); 
+            const [wrongAnimation, setWrongAnimation] = useState(false);
+            const [gameWon, setGameWon] = useState(false);
+
+            useEffect(() => {
+                initializeGame();
+            }, []);
+
+            const initializeGame = () => {
+                const qList = ecgData.map(item => ({ id: item.id, text: item.question }));
+                const aList = shuffleArray(ecgData.map(item => ({ id: item.id, text: item.answer })));
+                
+                setQuestions(qList);
+                setAnswers(aList);
+                setCompletedIds([]);
+                setAttempts(0);
+                setSelectedQ(null);
+                setSelectedA(null);
+                setGameWon(false);
+                setShowFeedback(null);
+            };
+
+            const handleCardClick = (type, item) => {
+                if (completedIds.includes(item.id)) return; 
+                
+                setWrongAnimation(false);
+
+                if (type === 'question') {
+                    if (selectedQ === item.id) {
+                        setSelectedQ(null); 
+                    } else {
+                        setSelectedQ(item.id);
+                        checkMatch(item.id, selectedA);
+                    }
+                } else {
+                    if (selectedA === item.id) {
+                        setSelectedA(null); 
+                    } else {
+                        setSelectedA(item.id);
+                        checkMatch(selectedQ, item.id);
+                    }
+                }
+            };
+
+            const checkMatch = (qId, aId) => {
+                if (qId && aId) {
+                    if (qId === aId) {
+                        const dataItem = ecgData.find(d => d.id === qId);
+                        setTimeout(() => {
+                            setCompletedIds(prev => [...prev, qId]);
+                            setShowFeedback(dataItem);
+                            setSelectedQ(null);
+                            setSelectedA(null);
+                            
+                            if (completedIds.length + 1 === ecgData.length) {
+                                setGameWon(true);
+                            }
+                        }, 300);
+                    } else {
+                        setAttempts(prev => prev + 1);
+                        setWrongAnimation(true);
+                        setTimeout(() => {
+                            setSelectedQ(null);
+                            setSelectedA(null);
+                            setWrongAnimation(false);
+                        }, 800);
+                    }
+                }
+            };
+
+            const closeFeedback = () => {
+                setShowFeedback(null);
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-100 font-sans text-slate-800 flex flex-col items-center">
+                    
+                    {/* Header */}
+                    <header className="w-full bg-slate-900 text-white p-6 shadow-lg relative overflow-hidden border-b-4 border-indigo-500">
+                        <div className="absolute top-0 left-0 w-full h-full opacity-10 pointer-events-none">
+                            <svg viewBox="0 0 500 150" preserveAspectRatio="none" className="w-full h-full">
+                                <path d="M0,75 L50,75 L60,40 L70,110 L80,75 L120,75 L130,20 L145,130 L160,75 L500,75" stroke="white" strokeWidth="2" fill="none" className="animate-pulse" />
+                            </svg>
+                        </div>
+                        <div className="max-w-4xl mx-auto flex justify-between items-center relative z-10">
+                            <div>
+                                <h1 className="text-2xl md:text-3xl font-bold flex items-center gap-2">
+                                    <Activity className="text-orange-400 animate-pulse" />
+                                    ACT 3: Saca la calculadora
+                                </h1>
+                                <p className="text-slate-300 text-sm mt-1">Test duración y tamaño de ondas: une las parejas</p>
+                            </div>
+                            <div className="flex gap-4 text-sm font-semibold bg-slate-800 px-4 py-2 rounded-lg border border-slate-700">
+                                <div className="flex flex-col items-center">
+                                    <span className="text-slate-400 text-xs uppercase">Aciertos</span>
+                                    <span className="text-xl text-teal-400 font-bold">{completedIds.length} / {ecgData.length}</span>
+                                </div>
+                                <div className="w-px bg-slate-600 h-full mx-2"></div>
+                                <div className="flex flex-col items-center">
+                                    <span className="text-slate-400 text-xs uppercase">Intentos</span>
+                                    <span className="text-xl text-orange-400 font-bold">{attempts}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Game Area */}
+                    <main className="flex-1 w-full max-w-6xl p-4 md:p-8 flex flex-col md:flex-row gap-8 relative">
+                        
+                        {/* Win Screen */}
+                        {gameWon && (
+                            <div className="absolute inset-0 z-50 flex items-center justify-center bg-white/90 backdrop-blur-sm rounded-xl">
+                                <div className="bg-white p-8 rounded-2xl shadow-2xl text-center max-w-md border-4 border-teal-500 transform animate-bounce-in">
+                                    <Trophy className="w-20 h-20 text-yellow-500 mx-auto mb-4" />
+                                    <h2 className="text-3xl font-bold text-slate-900 mb-2">¡Excelente Trabajo!</h2>
+                                    <p className="text-slate-600 mb-6 font-medium">Has completado todos los ejercicios correctamente.</p>
+                                    <button 
+                                        onClick={initializeGame}
+                                        className="bg-indigo-600 text-white px-6 py-3 rounded-full font-bold hover:bg-indigo-700 transition flex items-center gap-2 mx-auto ring-4 ring-indigo-200"
+                                    >
+                                        <RefreshCw size={20} />
+                                        Reiniciar Práctica
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Questions Column */}
+                        <div className="flex-1 flex flex-col gap-3">
+                            <h2 className="text-lg font-bold text-indigo-900 mb-2 border-b-4 border-indigo-200 pb-1 flex items-center gap-2">
+                                <span className="bg-indigo-100 text-indigo-800 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 border-indigo-300">?</span>
+                                Preguntas
+                            </h2>
+                            <div className="space-y-3">
+                                {questions.map((item) => {
+                                    const isCompleted = completedIds.includes(item.id);
+                                    const isSelected = selectedQ === item.id;
+                                    const isError = wrongAnimation && isSelected;
+
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            disabled={isCompleted}
+                                            onClick={() => handleCardClick('question', item)}
+                                            className={`
+                                                w-full text-left p-4 rounded-xl border-2 transition-all duration-200 relative
+                                                ${isCompleted 
+                                                    ? 'bg-teal-50 border-teal-300 text-teal-800 cursor-default' 
+                                                    : 'bg-white shadow-sm hover:shadow-md cursor-pointer'
+                                                }
+                                                ${isSelected && !isCompleted && !isError ? 'border-indigo-600 bg-indigo-50 ring-4 ring-indigo-200 z-10' : 'border-slate-300'}
+                                                ${isError ? 'animate-shake border-orange-500 bg-orange-100 ring-2 ring-orange-300' : ''}
+                                            `}
+                                        >
+                                            <p className={`font-semibold text-sm md:text-base pr-6 ${isCompleted ? 'opacity-70' : ''}`}>{item.text}</p>
+                                            {isCompleted && <CheckCircle className="absolute right-3 top-1/2 -translate-y-1/2 text-teal-600 w-6 h-6" />}
+                                            {isSelected && !isCompleted && <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 bg-indigo-600 rounded-full animate-pulse" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Answers Column */}
+                        <div className="flex-1 flex flex-col gap-3">
+                            <h2 className="text-lg font-bold text-teal-900 mb-2 border-b-4 border-teal-200 pb-1 flex items-center gap-2">
+                                <span className="bg-teal-100 text-teal-800 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 border-teal-300">✓</span>
+                                Respuestas
+                            </h2>
+                            <div className="space-y-3">
+                                {answers.map((item) => {
+                                    const isCompleted = completedIds.includes(item.id);
+                                    const isSelected = selectedA === item.id;
+                                    const isError = wrongAnimation && isSelected;
+
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            disabled={isCompleted}
+                                            onClick={() => handleCardClick('answer', item)}
+                                            className={`
+                                                w-full text-center p-4 rounded-xl border-2 transition-all duration-200 relative flex items-center justify-center min-h-[80px]
+                                                ${isCompleted 
+                                                    ? 'bg-teal-50 border-teal-300 text-teal-800 cursor-default' 
+                                                    : 'bg-white shadow-sm hover:shadow-md cursor-pointer'
+                                                }
+                                                ${isSelected && !isCompleted && !isError ? 'border-indigo-600 bg-indigo-50 ring-4 ring-indigo-200 z-10' : 'border-slate-300'}
+                                                ${isError ? 'animate-shake border-orange-500 bg-orange-100 ring-2 ring-orange-300' : ''}
+                                            `}
+                                        >
+                                            <span className={`font-bold text-lg ${isCompleted ? 'opacity-70' : ''}`}>{item.text}</span>
+                                            {isCompleted && <CheckCircle className="absolute right-2 top-2 text-teal-600 w-5 h-5" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </main>
+
+                    {/* Feedback Modal */}
+                    {showFeedback && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm animate-fade-in">
+                            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-scale-up border-4 border-teal-600">
+                                <div className="bg-teal-700 p-4 flex justify-between items-center text-white">
+                                    <h3 className="font-bold text-xl flex items-center gap-2">
+                                        <CheckCircle className="w-8 h-8" /> Correcto
+                                    </h3>
+                                    <button onClick={closeFeedback} className="hover:bg-teal-800 rounded-full p-1 transition" aria-label="Cerrar">
+                                        <XCircle size={28} />
+                                    </button>
+                                </div>
+                                <div className="p-6">
+                                    <div className="mb-4">
+                                        <p className="text-sm text-slate-500 uppercase font-bold tracking-wider mb-1">Pregunta</p>
+                                        <p className="text-slate-900 font-bold">{showFeedback.question}</p>
+                                    </div>
+                                    <div className="mb-6">
+                                        <p className="text-sm text-slate-500 uppercase font-bold tracking-wider mb-1">Respuesta</p>
+                                        <p className="text-2xl font-black text-teal-700">{showFeedback.answer}</p>
+                                    </div>
+                                    <div className="bg-indigo-50 p-4 rounded-lg border-l-8 border-indigo-600">
+                                        <p className="text-sm text-indigo-900 font-bold mb-1">Retroalimentación:</p>
+                                        <p className="text-indigo-900 text-xl font-mono font-bold">{showFeedback.feedback}</p>
+                                    </div>
+                                    <button 
+                                        onClick={closeFeedback}
+                                        className="mt-6 w-full bg-slate-800 text-white py-4 rounded-xl font-bold text-lg hover:bg-slate-700 transition ring-4 ring-transparent focus:ring-slate-400"
+                                    >
+                                        Continuar
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    {/* Footer */}
+                    <footer className="w-full bg-slate-900 text-slate-400 py-6 text-center text-sm border-t border-slate-800 mt-auto">
+                        <p>
+                            Aplicación creada por Elena Plaza Moreno - Urgencias y Emergencias® -{' '}
+                            <a 
+                                href="https://www.urgenciasyemergen.com" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-teal-400 hover:text-teal-300 transition-colors font-semibold"
+                            >
+                                www.urgenciasyemergen.com
+                            </a>{' '}
+                            | © 2025 Elena Plaza Moreno. Todos los derechos reservados.
+                        </p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
